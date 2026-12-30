@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>串串渡口 · 串串归位</title>
+<style>
+*{margin:0;box-sizing:border-box}
+body{height:100vh;height:100dvh;background:radial-gradient(ellipse at 50% 30%,#a05028,#35190e 82%);display:grid;place-items:center;overflow:hidden}
+main{height:100%;width:min(100vw,54vh);width:min(100vw,54dvh);box-shadow:0 0 100px #230d07;position:relative;background:#ffedc6}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:pointer;-webkit-user-select:none;user-select:none}
+p{position:absolute;top:47%;text-align:center;width:100%;font:bold 18px sans-serif;color:#752c17}
+</style></head><body>
+<main><canvas aria-label="串串渡口 · 点盘中食材完成火锅订单"></canvas><p>正在摆盘…</p></main>
+<script src="微信小游戏/rules.js"></script>
+<script src="微信小游戏/skewer.js"></script>
+<script src="微信小游戏/grill.js"></script>
+<script src="微信小游戏/flavor.js"></script>
+<script src="微信小游戏/fair.js"></script>
+<script src="微信小游戏/night.js"></script>
+<script src="微信小游戏/booth.js"></script>
+<script src="微信小游戏/profile.js"></script>
+<script src="微信小游戏/shape.js"></script>
+<script src="微信小游戏/art.js"></script>
+<script src="微信小游戏/app.js"></script>
+<script>
+const surface=document.querySelector('canvas'),images={},audio={}
+const files={guests:'guests.png',props:'props.png',panda:'panda.png',shop:'shop.jpg',pots:'pots.png',food:'food.png',food2:'food2.png',food3:'food3.png',table:'table.jpg',pot:'pot.png',soups:'soups.png',ship:'ship.wav',tap:'tap.wav'}
+const url=k=>'微信小游戏/assets/'+files[k]
+function fx(name){
+  const a=audio[name]||(audio[name]=new Audio(url(name)))
+  a.volume=.4;a.currentTime=0;a.play().catch(()=>{})
+}
+Promise.all(['guests','props','panda','shop','pots','food','food2','food3','pot','table','soups'].map(k=>new Promise((resolve,reject)=>{
+  const im=images[k]=new Image()
+  im.onload=resolve;im.onerror=reject;im.src=url(k)
+}))).then(()=>{
+  const previewFire=location.hash==='#fire'
+  const previewOrder=location.hash==='#order'
+  let preview
+  if(previewFire){
+    const level=10,deal=HotpotRules.newDeal(level),s=HotpotRules.replay(level,[],deal),actions=[]
+    while(!s.firePending&&s.done<s.total){
+      const id=HotpotRules.suggest(s)
+      if(!HotpotRules.act(s,id))break
+      actions.push(id)
+    }
+    preview=JSON.stringify({schema:4,level,deal,actions,cleared:level-1})
+  }
+  if(previewOrder)preview=JSON.stringify({schema:4,level:7,cleared:6,actions:[]})
+  const game=RunHotpot({canvas:surface,fx,previewFire,previewOrder,night:location.hash==='#night',fair:location.hash.slice(1),buzz:()=>navigator.vibrate&&navigator.vibrate(28),video:{mode:'demo'},frame:cb=>requestAnimationFrame(cb),
+    size:()=>({width:surface.clientWidth,height:surface.clientHeight,dpr:devicePixelRatio,top:0,bottom:0}),
+    read:k=>previewFire||previewOrder?preview:localStorage.getItem(k),write:(k,v)=>previewFire||previewOrder?preview=v:localStorage.setItem(k,v)
+  },HotpotRules,HotpotArt,images)
+  document.querySelector('p').remove()
+  surface.addEventListener('pointerdown',e=>{
+    if((!e.isPrimary&&!game.multi())||e.button!==0)return
+    const b=surface.getBoundingClientRect()
+    if(surface.setPointerCapture&&surface.hasPointerCapture&&e.isTrusted)surface.setPointerCapture(e.pointerId)
+    game.tap(e.clientX-b.left,e.clientY-b.top)
+  })
+  for(const type of ['pointermove','pointerup'])surface.addEventListener(type,e=>{
+    if(!e.isPrimary||type==='pointermove'&&!e.buttons)return
+    const b=surface.getBoundingClientRect()
+    game.drag(e.clientX-b.left,e.clientY-b.top,type==='pointerup')
+  })
+  surface.addEventListener('pointercancel',game.cancel)
+  addEventListener('resize',game.resize)
+  document.addEventListener('visibilitychange',()=>document.hidden?game.pause():game.resume())
+  if(document.hidden)game.pause()
+}).catch(err=>{console.error(err);document.querySelector('p').textContent='载入失败，请重新打开游戏'})
+</script></body></html>
